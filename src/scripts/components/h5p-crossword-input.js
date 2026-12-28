@@ -610,7 +610,7 @@ export default class CrosswordInput {
 
         listItemParams.push({
           ariaLabel: `${ariaLabels.join('. ')}.`,
-          char: char.replace(Util.CHARACTER_PLACEHOLDER, ' ') || '&nbsp;',
+          char: char.replace(Util.CHARACTER_PLACEHOLDER, ' ') || '\u00A0',
           result: result,
           scoreExplanation: scoreExplanation,
         });

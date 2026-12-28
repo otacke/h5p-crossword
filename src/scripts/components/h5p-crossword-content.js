@@ -2,6 +2,7 @@ import CrosswordClueAnnouncer from '@components/h5p-crossword-clue-announcer.js'
 import CrosswordInput from '@components/h5p-crossword-input.js';
 import CrosswordTable from '@components/h5p-crossword-table.js';
 import CrosswordSolutionWord from '@components/h5p-crossword-solution-word.js';
+import { sanitizePreviousState } from '@services/sanitize.js';
 import Util from '@services/util.js';
 import CrosswordGenerator from '@services/h5p-crossword-generator.js';
 import './h5p-crossword-content.scss';
@@ -11,6 +12,41 @@ const MIN_WORDS_FOR_CROSSWORD = 2;
 
 /** @constant {number} MAXIMUM_TRIES Maximum number of tries to generate crossword grid */
 const MAXIMUM_TRIES = 20;
+
+/**
+ * Sanitize orientation from previous state.
+ * @param {string} orientation Orientation.
+ * @returns {string|undefined} Orientation or undefined if invalid.
+ */
+const sanitizeOrientation = (orientation) => ['across', 'down'].includes(orientation) ? orientation : undefined;
+
+/** @constant {object} FOCUS_SCHEMA Schema for sanitizing the focus. */
+const FOCUS_SCHEMA = {
+  position: { row: 'number', column: 'number' },
+  orientation: sanitizeOrientation,
+};
+
+/** @constant {object} PREVIOUS_STATE_SCHEMA Schema for sanitizing the previous state. */
+const PREVIOUS_STATE_SCHEMA = {
+  crosswordLayout: {
+    cols: 'number',
+    rows: 'number',
+    result: [{
+      index: 'number',
+      clueId: 'number',
+      orientation: sanitizeOrientation,
+      startx: 'number',
+      starty: 'number',
+    }],
+  },
+  cells: ['string'],
+  focus: (focus) => {
+    const sanitizedFocus = sanitizePreviousState(focus, FOCUS_SCHEMA);
+    const { row, column } = sanitizedFocus?.position ?? {};
+    return (row === undefined || column === undefined) ? undefined : sanitizedFocus;
+  },
+  solutionCells: [{ row: 'number', column: 'number', solutionWordId: 'number' }],
+};
 
 /** Class representing the content */
 export default class CrosswordContent {
@@ -42,7 +78,7 @@ export default class CrosswordContent {
    * @param {object} state State to set, must match return value from getCurrentState.
    */
   setCurrentState(state = {}) {
-    state = this.sanitizeState(state);
+    state = sanitizePreviousState(state, PREVIOUS_STATE_SCHEMA) ?? {};
 
     this.content.innerHTML = ''; // Clean state
 
@@ -222,43 +258,6 @@ export default class CrosswordContent {
 
     this.resize();
     this.callbacks.onInitialized(true);
-  }
-
-  /**
-   * Sanitize state.
-   * TODO: This is just rudimentary, should be improved.
-   * @param {object} state Previous state object.
-   * @returns {object} Sanitized state object.
-   */
-  sanitizeState(state = {}) {
-    if (state.crosswordLayout) {
-      if (typeof state.crosswordLayout?.cols !== 'number') {
-        delete state.crosswordLayout.cols;
-      }
-
-      if (typeof state.crosswordLayout?.rows !== 'number') {
-        delete state.crosswordLayout.rows;
-      }
-    }
-
-    if (
-      !Array.isArray(state.cells) ||
-      state.cells.some((char) => typeof char !== 'string' && char !== undefined && char !== null)
-    ) {
-      delete state.cells;
-    }
-
-    if (typeof state.focus?.position?.row !== 'number' || typeof state.focus?.position?.column !== 'number') {
-      delete state.focus;
-    }
-
-    if (state.focus) {
-      if (state.focus.orientation !== 'across' && state.focus.orientation !== 'down') {
-        delete state.focus.orientation;
-      }
-    }
-
-    return state;
   }
 
   /**
